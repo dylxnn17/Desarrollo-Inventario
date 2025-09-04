@@ -32,10 +32,12 @@ class MainApplication(tk.Toplevel):
 
         botones = ["Inicio", "Alta", "Bajas", "Modificaciones", "Préstamos", "Proyectos", "Mantenimiento"]
 
-        # PANEL DERECHO (Contenedor dinámico)
-        contenedor = tk.Frame(panel, bg="lightgray")
-        contenedor.pack_propagate(False)
-        panel.add(contenedor)
+
+        # PANEL DERECHO (Notebook)
+        contenedor_notebook = ttk.Notebook(panel)
+        contenedor_notebook.pack(fill="both", expand=True)
+        panel.add(contenedor_notebook)
+
 
         # --- FUNCIONES GENERALES DE LA APLICACIÓN PRINCIPAL ---
         def mostrar_seccion(nombre):
@@ -61,12 +63,12 @@ class MainApplication(tk.Toplevel):
 
         # Esto se convierte en un método de la clase
         self.actualizar_tablas_inventario = lambda: self._actualizar_tablas_inventario(
-            mov_tree, tabla_bajas, tabla_mod, resumen_frame,
+            mov_tree, tab_bajas, tab_mod, resumen_frame,
             cargar_productos_en_prestamo_combo, actualizar_tabla_prestamos, actualizar_historial_prestamos
         )
 
         # --------------------------- SECCION: INICIO ---------------------------
-        frame_inicio = tk.Frame(contenedor, bg="white")
+        frame_inicio = tk.Frame(contenedor_notebook, bg="white")
         self.secciones["Inicio"] = frame_inicio
 
         ttk.Label(frame_inicio, text="Resumen del Inventario", font=("Arial", 16, "bold"), foreground="#2C3E50").pack(anchor="w", padx=20, pady=(20, 10))
@@ -109,225 +111,36 @@ class MainApplication(tk.Toplevel):
         mov_tree_scrollbar_y.pack(side="right", fill="y")
 
 
-        # --------------------------- SECCION: ALTA ---------------------------
-        frame_alta = tk.Frame(contenedor, bg="white")
-        self.secciones["Alta"] = frame_alta
+        # --------------------------- SECCION: INVENTARIO ---------------------------
+        frame_inventario = tk.Frame(contenedor_notebook, bg="white")
+        self.secciones["Inventario"] = frame_inventario
 
-        ttk.Label(frame_alta, text="Registrar Nuevo Recurso", font=("Arial", 16, "bold"), foreground="#2C3E50").pack(anchor="w", padx=40, pady=(20, 10))
+        ttk.Label(frame_inventario, text="Gestión de Inventario", 
+          font=("Arial", 16, "bold"), foreground="#2C3E50").pack(anchor="w", padx=20, pady=(20, 10))
 
-        form_alta = tk.Frame(frame_alta, bg="white")
-        form_alta.pack(padx=40, pady=10, fill="x")
+# Usamos un Notebook con 3 pestañas: Alta, Bajas, Modificaciones
+        inventario_notebook = ttk.Notebook(frame_inventario)
+        inventario_notebook.pack(fill="both", expand=True, padx=20, pady=10)
 
-        form_alta.grid_columnconfigure(1, weight=1)
+# --- Pestaña Alta ---
+        tab_alta = tk.Frame(inventario_notebook, bg="white")
+        inventario_notebook.add(tab_alta, text="Altas")
+# aquí pego el código que ya tenías en la sección Alta (formulario y botón guardar)
 
-        ttk.Label(form_alta, text="Código:").grid(row=0, column=0, sticky="e", pady=5, padx=10)
-        entry_codigo = ttk.Entry(form_alta)
-        entry_codigo.grid(row=0, column=1, sticky="ew", pady=5)
+# --- Pestaña Bajas ---
+        tab_bajas = tk.Frame(inventario_notebook, bg="white")
+        inventario_notebook.add(tab_bajas, text="Bajas")
+# aquí va el Treeview de bajas + botón eliminar
 
-        ttk.Label(form_alta, text="Nombre:").grid(row=1, column=0, sticky="e", pady=5, padx=10)
-        entry_nombre = ttk.Entry(form_alta)
-        entry_nombre.grid(row=1, column=1, sticky="ew", pady=5)
+# --- Pestaña Modificaciones ---
+        tab_mod = tk.Frame(inventario_notebook, bg="white")
+        inventario_notebook.add(tab_mod, text="Modificaciones")
+# aquí va el Treeview de mod + formulario + botón actualizar
 
-        ttk.Label(form_alta, text="Categoría:").grid(row=2, column=0, sticky="e", pady=5, padx=10)
-        combo_categoria = ttk.Combobox(form_alta, values=["Computadoras", "Tabletas", "Proyectores", "Impresoras", "Redes", "Periféricos", "Otros"], state="readonly")
-        combo_categoria.set("Selecciona una categoría")
-        combo_categoria.grid(row=2, column=1, sticky="ew", pady=5)
-
-        ttk.Label(form_alta, text="Stock:").grid(row=3, column=0, sticky="e", pady=5, padx=10)
-        spin_stock = tk.Spinbox(form_alta, from_=0, to=1000, font=("Arial", 9), width=10)
-        spin_stock.grid(row=3, column=1, sticky="w", pady=5)
-
-        def guardar_producto():
-            codigo = entry_codigo.get().strip()
-            nombre = entry_nombre.get().strip()
-            categoria = combo_categoria.get()
-            stock = spin_stock.get()
-
-            if not codigo or not nombre or categoria == "Selecciona una categoría":
-                messagebox.showwarning("Advertencia", "Completá todos los campos para dar de alta un producto.")
-                return
-
-            try:
-                stock = int(stock)
-                if stock < 0:
-                    raise ValueError
-            except ValueError:
-                messagebox.showwarning("Advertencia", "El stock debe ser un número entero no negativo.")
-                return
-
-            if db.agregar_producto_db(codigo, nombre, categoria, stock):
-                messagebox.showinfo("Éxito", "Producto guardado correctamente.")
-                entry_codigo.delete(0, tk.END)
-                entry_nombre.delete(0, tk.END)
-                combo_categoria.set("Selecciona una categoría")
-                spin_stock.delete(0, tk.END)
-                spin_stock.insert(0, 0)
-                self.actualizar_tablas_inventario()
-            else:
-                messagebox.showerror("Error", f"No se pudo guardar el producto. El código '{codigo}' probablemente ya existe o hubo otro error en la base de datos.")
-
-        ttk.Button(form_alta, text="Guardar Producto", command=guardar_producto, style="Primary.TButton").grid(row=4, column=0, columnspan=2, pady=20)
-
-
-        # --------------------------- SECCION: BAJAS ---------------------------
-        frame_bajas = tk.Frame(contenedor, bg="white")
-        self.secciones["Bajas"] = frame_bajas
-
-        ttk.Label(frame_bajas, text="Eliminar Recurso", font=("Arial", 16, "bold"), foreground="#2C3E50").pack(anchor="w", padx=20, pady=(20, 10))
-
-        bajas_table_frame = tk.Frame(frame_bajas, bg="white")
-        bajas_table_frame.pack(padx=20, pady=10, fill="both", expand=True)
-
-        tabla_bajas = ttk.Treeview(bajas_table_frame, columns=("Codigo", "Nombre", "Categoria", "Stock"), show="headings", height=8)
-        tabla_bajas.heading("Codigo", text="Código")
-        tabla_bajas.heading("Nombre", text="Nombre")
-        tabla_bajas.heading("Categoria", text="Categoría")
-        tabla_bajas.heading("Stock", text="Stock")
-
-        for col in ("Codigo", "Nombre", "Categoria", "Stock"):
-            tabla_bajas.column(col, anchor="center")
-
-        tabla_bajas.column("Codigo", width=100)
-        tabla_bajas.column("Nombre", width=200, stretch=True)
-        tabla_bajas.column("Categoria", width=150)
-        tabla_bajas.column("Stock", width=80)
-
-        tabla_bajas.pack(side="left", fill="both", expand=True)
-
-        bajas_scrollbar_y = ttk.Scrollbar(bajas_table_frame, orient="vertical", command=tabla_bajas.yview)
-        tabla_bajas.configure(yscrollcommand=bajas_scrollbar_y.set)
-        bajas_scrollbar_y.pack(side="right", fill="y")
-
-
-        def eliminar_producto_ui():
-            seleccion = tabla_bajas.selection()
-            if seleccion:
-                item = tabla_bajas.item(seleccion[0])
-                codigo_a_eliminar = item['values'][0]
-
-                if messagebox.askyesno("Confirmar Eliminación", f"¿Estás seguro de eliminar el producto con código: {codigo_a_eliminar}?"):
-                    if db.eliminar_producto_db(codigo_a_eliminar):
-                        messagebox.showinfo("Éxito", f"Producto con código {codigo_a_eliminar} eliminado correctamente.")
-                        self.actualizar_tablas_inventario()
-                    else:
-                        messagebox.showerror("Error", f"No se pudo eliminar el producto con código {codigo_a_eliminar}. Puede que no exista o hubo un error en la base de datos.")
-            else:
-                messagebox.showwarning("Advertencia", "Seleccioná un producto de la tabla para eliminarlo.")
-
-        ttk.Button(frame_bajas, text="Eliminar seleccionado", command=eliminar_producto_ui,
-                   style="Danger.TButton").pack(pady=20)
-
-
-        # --------------------------- SECCION: MODIFICACIONES ---------------------------
-        frame_modificaciones = tk.Frame(contenedor, bg="white")
-        self.secciones["Modificaciones"] = frame_modificaciones
-
-        ttk.Label(frame_modificaciones, text="Modificar Recurso Existente", font=("Arial", 16, "bold"), foreground="#2C3E50").pack(anchor="w", padx=20, pady=(20, 10))
-
-        mod_table_frame = tk.Frame(frame_modificaciones, bg="white")
-        mod_table_frame.pack(padx=20, pady=10, fill="both", expand=True)
-
-        tabla_mod = ttk.Treeview(mod_table_frame, columns=("Codigo", "Nombre", "Categoria", "Stock"), show="headings", height=6)
-        tabla_mod.heading("Codigo", text="Código")
-        tabla_mod.heading("Nombre", text="Nombre")
-        tabla_mod.heading("Categoria", text="Categoría")
-        tabla_mod.heading("Stock", text="Stock")
-
-        for col in ("Codigo", "Nombre", "Categoria", "Stock"):
-            tabla_mod.column(col, anchor="center")
-
-        tabla_mod.column("Codigo", width=100)
-        tabla_mod.column("Nombre", width=200, stretch=True)
-        tabla_mod.column("Categoria", width=150)
-        tabla_mod.column("Stock", width=80)
-
-        tabla_mod.pack(side="left", fill="both", expand=True)
-
-        mod_scrollbar_y = ttk.Scrollbar(mod_table_frame, orient="vertical", command=tabla_mod.yview)
-        tabla_mod.configure(yscrollcommand=mod_scrollbar_y.set)
-        mod_scrollbar_y.pack(side="right", fill="y")
-
-        # Formulario de modificación
-        form_mod = tk.Frame(frame_modificaciones, bg="white")
-        form_mod.pack(padx=20, pady=10, fill="x")
-        form_mod.grid_columnconfigure(1, weight=1)
-
-        ttk.Label(form_mod, text="Nombre:").grid(row=0, column=0, sticky="e", padx=10, pady=5)
-        entry_nombre_mod = ttk.Entry(form_mod)
-        entry_nombre_mod.grid(row=0, column=1, sticky="ew", pady=5)
-
-        ttk.Label(form_mod, text="Categoría:").grid(row=1, column=0, sticky="e", padx=10, pady=5)
-        combo_categoria_mod = ttk.Combobox(form_mod, values=["Computadoras", "Tabletas", "Proyectores", "Impresoras", "Redes", "Periféricos", "Otros"], state="readonly")
-        combo_categoria_mod.grid(row=1, column=1, sticky="ew", pady=5)
-
-        ttk.Label(form_mod, text="Stock:").grid(row=2, column=0, sticky="e", padx=10, pady=5)
-        spin_stock_mod = tk.Spinbox(form_mod, from_=0, to=1000, font=("Arial", 9), width=10)
-        spin_stock_mod.grid(row=2, column=1, sticky="w", pady=5)
-
-
-        def cargar_producto_mod(event):
-            """Carga los datos del producto seleccionado en el formulario de modificación."""
-            seleccion = tabla_mod.selection()
-            if seleccion:
-                item = tabla_mod.item(seleccion[0])
-                prod_values = item['values']
-
-                entry_nombre_mod.delete(0, tk.END)
-                entry_nombre_mod.insert(0, prod_values[1])
-
-                combo_categoria_mod.set(prod_values[2])
-
-                spin_stock_mod.delete(0, tk.END)
-                spin_stock_mod.insert(0, prod_values[3])
-            else:
-                entry_nombre_mod.delete(0, tk.END)
-                combo_categoria_mod.set("")
-                spin_stock_mod.delete(0, tk.END)
-                spin_stock_mod.insert(0, 0)
-
-        tabla_mod.bind("<<TreeviewSelect>>", cargar_producto_mod)
-
-        def actualizar_producto_ui():
-            seleccion = tabla_mod.selection()
-            if seleccion:
-                item = tabla_mod.item(seleccion[0])
-                codigo_a_actualizar = item['values'][0]
-
-                nuevo_nombre = entry_nombre_mod.get().strip()
-                nueva_categoria = combo_categoria_mod.get()
-                nuevo_stock = spin_stock_mod.get()
-
-                if not nuevo_nombre or not nueva_categoria or nueva_categoria == "Selecciona una categoría":
-                    messagebox.showwarning("Advertencia", "Completá todos los campos para la actualización.")
-                    return
-                
-                try:
-                    nuevo_stock = int(nuevo_stock)
-                    if nuevo_stock < 0:
-                        raise ValueError
-                except ValueError:
-                    messagebox.showwarning("Advertencia", "El stock debe ser un número entero no negativo.")
-                    return
-
-                if db.actualizar_producto_db(codigo_a_actualizar, nuevo_nombre, nueva_categoria, nuevo_stock):
-                    messagebox.showinfo("Éxito", f"Producto con código {codigo_a_actualizar} actualizado correctamente.")
-                    self.actualizar_tablas_inventario()
-                    entry_nombre_mod.delete(0, tk.END)
-                    combo_categoria_mod.set("Selecciona una categoría")
-                    spin_stock_mod.delete(0, tk.END)
-                    spin_stock_mod.insert(0, 0)
-                else:
-                    messagebox.showerror("Error", f"No se pudo actualizar el producto con código {codigo_a_actualizar}. Puede que no exista o hubo un error en la base de datos.")
-            else:
-                messagebox.showwarning("Atención", "Seleccioná un producto primero de la tabla para modificarlo.")
-
-        btn_actualizar = ttk.Button(frame_modificaciones, text="Actualizar Producto", command=actualizar_producto_ui,
-                                    style="Primary.TButton")
-        btn_actualizar.pack(pady=10)
 
 
         # --------------------------- SECCION: PRÉSTAMOS ---------------------------
-        frame_prestamos = tk.Frame(contenedor, bg="white")
+        frame_prestamos = tk.Frame(contenedor_notebook, bg="white")
         self.secciones["Préstamos"] = frame_prestamos
 
         ttk.Label(frame_prestamos, text="Registrar Préstamo", font=("Arial", 16, "bold"), foreground="#2C3E50").pack(anchor="w", padx=20, pady=(20, 10))
@@ -597,7 +410,7 @@ class MainApplication(tk.Toplevel):
                 ), tags=tags)
 
         # --------------------------- SECCION: PROYECTOS ---------------------------
-        frame_proyectos = tk.Frame(contenedor, bg="white")
+        frame_proyectos = tk.Frame(contenedor_notebook, bg="white")
         self.secciones["Proyectos"] = frame_proyectos
 
         ttk.Label(frame_proyectos, text="Cargar Proyecto", font=("Arial", 16, "bold"), foreground="#2C3E50").pack(anchor="w", padx=20, pady=(20, 10))
@@ -630,9 +443,9 @@ class MainApplication(tk.Toplevel):
 
 
 # --------------------------- SECCION: MANTENIMIENTO ---------------------------
-        frame_mantenimiento = tk.Frame(contenedor, bg="white")
+        frame_mantenimiento = tk.Frame(contenedor_notebook, bg="white")
         self.secciones["Mantenimiento"] = frame_mantenimiento
-        contenedor.add(frame_mantenimiento, text="Mantenimiento")
+        contenedor_notebook.add(frame_mantenimiento, text="Mantenimiento")
 
 # Título
         ttk.Label(frame_mantenimiento, text="Gestión de Mantenimiento",
@@ -724,42 +537,40 @@ class MainApplication(tk.Toplevel):
                                       cargar_productos_en_prestamo_combo_func,
                                       actualizar_tabla_prestamos_func,
                                       actualizar_historial_prestamos_func):
-             """
+        """
         Función para refrescar los datos de todas las tablas y resúmenes de la UI
         después de una operación de la base de datos.
         """
         # 1. Actualizar tabla de Movimientos (Inicio)
-            mov_tree.delete(*mov_tree.get_children())
-            movimientos_db = db.obtener_movimientos_db()
+        mov_tree.delete(*mov_tree.get_children())
+        movimientos_db = db.obtener_movimientos_db()
         for m in movimientos_db:
             mov_tree.insert("", "end", values=m)
 
         # 2. Actualizar tabla de Bajas
-            tabla_bajas.delete(*tabla_bajas.get_children())
-            productos_db = db.obtener_productos_db()
-        for p in productos_db:
+        tabla_bajas.delete(*tabla_bajas.get_children())
+        productos_db1 = db.obtener_productos_db()
+        for p in productos_db1:
             tabla_bajas.insert("", "end", values=p)
 
         # 3. Actualizar tabla de Modificaciones
-            tabla_mod.delete(*tabla_mod.get_children())
-        for p in productos_db:
+        tabla_mod.delete(*tabla_mod.get_children())
+        productos_db2 = db.obtener_productos_db()
+        for p in productos_db2:
             tabla_mod.insert("", "end", values=p)
 
         # 4. Actualizar Tarjetas Resumen (Inicio)
-            total_recursos = len(productos_db)
-            prestamos_activos = db.obtener_prestamos_db(estado="Prestado")
+        total_recursos = len(productos_db1)
+        prestamos_activos = db.obtener_prestamos_db(estado="Prestado")
             total_prestamos_activos = sum(p['cantidad'] for p in prestamos_activos)
-
-        # Actualizar la tarjeta de Recursos Totales y Préstamos Activos
+      
+          # Actualizar la tarjeta de Recursos Totales y Préstamos Activos
         # Se asume que las tarjetas mantienen el orden de creación
-            tarjetas_labels = [c.winfo_children()[0] for c in resumen_frame.winfo_children() if isinstance(c, tk.Frame)]
-            tarjetas_labels[0].config(text=str(total_recursos)) # Recursos Totales
-            tarjetas_labels[1].config(text=str(total_prestamos_activos)) # Préstamos Activos
+        tarjetas_labels = [c.winfo_children()[0] for c in resumen_frame.winfo_children() if isinstance(c, tk.Frame)]
+        tarjetas_labels[0].config(text=str(total_recursos)) # Recursos Totales
+        tarjetas_labels[1].config(text=str(total_prestamos_activos)) # Préstamos Activos
         # Las otras dos tarjetas (Proyectos en Curso, Pendientes Devolución) quedan en 0 por ahora
 
         # 5. Actualizar tablas de Préstamos
-            cargar_productos_en_prestamo_combo_func()
-            actualizar_tabla_prestamos_func()
-            actualizar_historial_prestamos_func()
-
+       
         # ...todo el código desde línea 85 a 767...
